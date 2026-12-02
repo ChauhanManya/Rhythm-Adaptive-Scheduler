@@ -10,7 +10,10 @@ CLIENT_FOLDER = "JSON_Files/Clients"
 DATABASE_FILE = "Database/HRV_AllClients.db"
 
 HEART_RATE_URL = "https://health.googleapis.com/v4/users/me/dataTypes/heart-rate/dataPoints"
-
+HRV_URL = "https://health.googleapis.com/v4/users/me/dataTypes/heart-rate-variability/dataPoints" 
+DAILY_RESTING_HEART_RATE_URL = "https://health.googleapis.com/v4/users/me/dataTypes/daily-resting-heart-rate/dataPoints" 
+DAILY_HRV = "https://health.googleapis.com/v4/users/me/dataTypes/daily-heart-rate-variability/dataPoints" 
+SLEEP_URL = "https://health.googleapis.com/v4/users/me/dataTypes/sleep/dataPoints"
 
 def save_credentials(credentials, token_file):
     with open(token_file, "w") as file:
@@ -57,6 +60,10 @@ def create_database():
                user_id TEXT NOT NULL,
                timestamp TEXT NOT NULL,
                beats_per_minute INTEGER NOT NULL,
+               daily_heart_rate INTEGER NOT NULL,
+               hrv_per_min INTEGER NOT NULL,
+               daily_hrv INTEGER,
+               sleep INTEGER,
                PRIMARY KEY (user_id, timestamp)
            )"""
     )
@@ -64,8 +71,8 @@ def create_database():
     return connection
 
 
-def get_all_data(credentials, token_file):
-    """Fetch every available heart-rate data point (no time filter), following all pages."""
+def get_heart_data(credentials, token_file):
+   
     headers = {
         "Authorization": f"Bearer {credentials.token}",
         "Accept": "application/json",
@@ -82,7 +89,7 @@ def get_all_data(credentials, token_file):
             params["pageToken"] = page_token
 
         response = requests.get(HEART_RATE_URL, headers=headers, params=params, timeout=60)
-
+    
         # If authentication fails, attempt one refresh and retry.
         if response.status_code == 401:
             print("Authentication failed. Attempting refresh...")
@@ -117,21 +124,24 @@ def get_all_data(credentials, token_file):
         if not page_token:
             break
 
-    print("\nTotal heart-rate data points:", len(all_data_points))
-    return all_data_points
+        print("\nTotal heart-rate data points:", len(all_data_points))
+        return all_data_points
 
 
-def store_heart_rate(connection, data_points, user_id):
+def store_in_database(connection, Heartrate_data_points, user_id):
     cursor = connection.cursor()
     inserted = 0
     skipped = 0
 
-    for point in data_points:
+    for point in Heartrate_data_points:
         heart_rate = point.get("heartRate", {})
         sample_time = heart_rate.get("sampleTime", {})
         timestamp = sample_time.get("physicalTime")
         bpm = heart_rate.get("beatsPerMinute")
-
+        hrv = point.get("averageHeartRateVariabilityMilliseconds", {})
+        daily_hrv = point.get("")
+        daily_heart_rate
+        sleep 
         if not timestamp or bpm is None:
             skipped += 1
             continue
@@ -142,9 +152,9 @@ def store_heart_rate(connection, data_points, user_id):
             continue
 
         cursor.execute(
-            "INSERT OR IGNORE INTO heart_rate (user_id, timestamp, beats_per_minute) "
-            "VALUES (?, ?, ?)",
-            (user_id, timestamp, bpm),
+            "INSERT OR IGNORE INTO heart_rate (user_id, timestamp, beats_per_minute, daily_heart_rate, hrv_per_min, daily_hrv, sleep) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user_id, timestamp, bpm, daily_heart_rate, hrv, daily_hrv, sleep ),
         )
 
         if cursor.rowcount == 1:
@@ -166,22 +176,20 @@ if __name__ == "__main__":
     connection = create_database()
 
     try:
-        token_files = sorted(
-            f for f in os.listdir(TOKEN_FOLDER) if f.lower().endswith(".json")
-        )
+        token_files = sorted(f for f in os.listdir(TOKEN_FOLDER) if f.lower().endswith(".json"))
 
         for filename in token_files:
             token_file = os.path.join(TOKEN_FOLDER, filename)
-            # Stable ID based on the token file name (e.g. "client1.json" -> "client1").
             user_id = os.path.splitext(filename)[0]
-
             try:
                 credentials = load_credentials(token_file)
-                data_points = get_all_data(credentials, token_file)
-                if data_points:
-                    store_heart_rate(connection, data_points, user_id)
-                else:
-                    print(f"No data points returned for {filename}")
+                heart_datapoints = get_heart_data(credentials, token_file)
+                daily_heart_datapoints = get_heart_data(credentials, token_file)
+                daily_hrv_datapoints = get_heart_data(credentials, token_file)
+                hrv_datapoints = get_heart_data(credentials, token_file)
+                sleep_datapoints = get_heart_data(credentials, token_file)
+                store_in_database(connection, heart_datapoints, user_id)
+
             except Exception as error:
                 # One bad token file shouldn't stop the others.
                 print(f"Skipping {filename}: {error}")

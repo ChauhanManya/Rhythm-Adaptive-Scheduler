@@ -1,7 +1,7 @@
 import sqlite3
 from datetime import datetime, timezone, timedelta
 
-SOURCE_DB = "Database/rhythm.db"
+SOURCE_DB = "Database/HRV_ALLClients.db"
 OUTPUT_DB = "Database/data_15.db"
 
 
@@ -11,7 +11,7 @@ source_cursor = source_conn.cursor()
 
 # Get all heart-rate data
 source_cursor.execute("""
-    SELECT timestamp, beats_per_minute
+    SELECT timestamp, beats_per_minute, user_id
     FROM heart_rate
     WHERE beats_per_minute IS NOT NULL
     ORDER BY timestamp
